@@ -1,0 +1,260 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{metropolis}
+\usepackage{graphicx,amsmath,amssymb,tikz,booktabs}
+\usetikzlibrary{arrows.meta,calc}
+\graphicspath{{figs/}}
+\setbeamertemplate{footline}[frame number]
+
+% roadmap of successive generalizations of the toy model
+\newcommand{\step}[2]{\ifnum#1=#2\textcolor{orange!80!black}{\textbf{\stepname{#1}}}\else\textcolor{gray}{\stepname{#1}}\fi}
+\newcommand{\stepname}[1]{\ifcase#1\or toy model\or overlapping affinities\or sparse odors\or many neurons\or nonlinear neurons\fi}
+\newcommand{\roadmap}[1]{{\scriptsize\step{1}{#1} $\rightarrow$ \step{2}{#1} $\rightarrow$ \step{3}{#1} $\rightarrow$ \step{4}{#1} $\rightarrow$ \step{5}{#1}}\par\vspace{1ex}}
+
+\definecolor{vnA}{HTML}{F1D5D1}
+\definecolor{vnB}{HTML}{D190A2}
+\definecolor{vnC}{HTML}{2E183D}
+
+\title{When noncanonical olfaction is optimal}
+\subtitle{Lienkaemper, Younger \& Ocker, PNAS 122 (41), 2025}
+\author{Journal club, Hugo Le Roy}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+% ------------------------------------------------------------------
+\begin{frame}{Mosquito olfactory neurons break the one-receptor-one-neuron rule}
+\begin{columns}[c]
+\column{0.45\textwidth}
+\begin{tikzpicture}
+  \node[inner sep=0] (img) {\includegraphics[width=\linewidth]{fig1A}};
+  \node[red,font=\small\bfseries,anchor=north] at (img.south) {total number of receptors fixed};
+\end{tikzpicture}
+\column{0.53\textwidth}
+\begin{itemize}
+\item \textbf{Question}: when is coexpression the better design?
+\item \textbf{Approach}: efficient coding. Maximize the mutual information (MI) between the relevant odor signal and the neuron response.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Toy model: one neuron, two receptors, two odorants}
+\roadmap{1}
+\begin{columns}[T]
+\column{0.3\textwidth}
+\includegraphics[height=0.75\textheight]{fig1B}
+\column{0.68\textwidth}
+\begin{minipage}[c]{0.48\linewidth}
+\includegraphics[width=\linewidth]{fig1C}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.48\linewidth}
+\begin{align*}
+\mathbf y &= \mathbf x + \boldsymbol\xi\\
+z &= r_1 y_1 + r_2 y_2 + \zeta
+\end{align*}
+\end{minipage}
+\small
+\begin{itemize}
+\item $\mathbf x$: concentrations at the relevant source. The two odorants are co-emitted, so they are correlated (coefficient $c$)
+\item $\boldsymbol\xi\sim\mathcal N(0,v_e^2 I)$: environmental noise, \textbf{independent across odorants}
+\item $\zeta\sim\mathcal N(0,v_n^2)$: neural noise, added after the receptors
+\item $r_1,r_2\ge 0$: expression levels, budget $r_1+r_2\le 1$
+\item Objective: $I(\mathbf x, z)$, information about the \emph{source}, not about $\mathbf y$
+\end{itemize}
+\end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Coexpression wins for co-emitted odorants in noisy environments}
+\roadmap{1}
+\centering
+\includegraphics[width=0.7\textwidth]{fig1DE}
+
+\vspace{1ex}
+\begin{tabular}{lcc}
+\toprule
+ & $\mathbf r$ & SNR \\
+\midrule
+single & $(1,0)$ & $1/(v_e^2+v_n^2)$\\
+coexpress & $(\tfrac12,\tfrac12)$ & $(1+c)/(v_e^2+2v_n^2)$\\
+\bottomrule
+\end{tabular}
+\hspace{2em}
+$I=\tfrac12\log(1+\mathrm{SNR})$
+\vspace{0.5ex}
+
+Coexpression optimal iff \quad $\boxed{\,c\,v_e^2 \;>\; (1-c)\,v_n^2\,}$
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Coexpression aligns with the signal, single expression maximizes gain}
+\roadmap{1}
+\begin{columns}[T]
+\column{0.32\textwidth}
+\centering
+\begin{tikzpicture}[scale=0.9,>=Stealth]
+  \draw[->] (-1.6,0) -- (1.8,0) node[right] {$x_1$};
+  \draw[->] (0,-1.6) -- (0,1.8) node[above] {$x_2$};
+  \fill[gray!35,rotate=45] (0,0) ellipse (1.5 and 0.5);
+  \draw[dashed] (0,0) circle (0.45);
+  \node[gray!70!black,font=\scriptsize] at (-1.05,1.2) {signal $\mathbf x$};
+  \draw[thin] (0.32,-0.32) -- (0.45,-1.0);
+  \node[font=\scriptsize,anchor=north west] at (0.2,-1.0) {noise $\boldsymbol\xi$};
+  \draw[->,very thick,blue] (0,0) -- (1.4,0);
+  \draw[->,very thick,red] (0,0) -- (1.0,1.0);
+  \node[blue,font=\scriptsize,below] at (1.25,0) {single};
+  \node[red,font=\scriptsize,right] at (1.0,1.0) {coexpress};
+  \node[font=\footnotesize] at (0.1,-2.1) {direction $\mathbf u$};
+\end{tikzpicture}
+\column{0.32\textwidth}
+\centering
+\begin{tikzpicture}[scale=1.7,>=Stealth]
+  \fill[gray!20] (0,0) -- (1,0) -- (0,1) -- cycle;
+  \draw[->] (0,0) -- (1.3,0) node[right] {$r_1$};
+  \draw[->] (0,0) -- (0,1.3) node[above] {$r_2$};
+  \draw[thick] (1,0) -- (0,1);
+  \fill[blue] (1,0) circle (0.035) node[below,font=\scriptsize] {$g=1$};
+  \fill[red] (0.5,0.5) circle (0.035);
+  \node[red,font=\scriptsize,anchor=south west,inner sep=2pt] at (0.5,0.5) {$g=1/\sqrt2$};
+  \node[font=\tiny,anchor=south west] at (0.03,0.03) {$r_1+r_2\le1$};
+  \node[font=\footnotesize] at (0.55,-0.45) {gain $g=|\mathbf r|$};
+\end{tikzpicture}
+\column{0.32\textwidth}
+\vspace{4ex}
+\[
+\mathrm{SNR} = \frac{\mathbf u^\top\Sigma_{xx}\mathbf u}{v_e^2 + v_n^2/g^2}
+\]
+\small
+$\mathbf r = g\,\mathbf u$, $|\mathbf u|=1$\\
+$\Sigma_{xx}$: covariance of $\mathbf x$
+\end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Overlapping affinities do not change when coexpression is optimal}
+\roadmap{2}
+\centering
+\includegraphics[width=0.52\textwidth]{fig3A}\hspace{1em}
+\includegraphics[width=0.32\textwidth]{fig3D}
+
+\vspace{2ex}
+Boundary (black line) independent of the overlap $a$
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{The trade-off survives sparse, non-Gaussian odor mixtures}
+\roadmap{3}
+\begin{columns}[c]
+\column{0.38\textwidth}
+\small
+\textbf{Sources}: $T\in\mathbb R_+^{d\times S}$, $d$ odorants, $S$ sources
+
+\vspace{1ex}
+\textbf{Signal}: $\mathbf x = T\mathbf k$, $k_s$: intensity of source $s$
+
+\vspace{1ex}
+\textbf{Noise} $\boldsymbol\xi$: same, from 1000 irrelevant sources
+
+\vspace{1ex}
+\textbf{Affinities}: $A\in\mathbb R^{m\times d}$, $A_{ij}$ = response of receptor $i$ to odorant $j$, measured in \emph{Anopheles gambiae} ($m=50$, $d=110$)
+
+\vspace{1ex}
+\textbf{Neuron}: $z = r_1\,\mathbf a_1\!\cdot\mathbf y + r_2\,\mathbf a_2\!\cdot\mathbf y + \zeta$, $\mathbf a_i$ = row $i$ of $A$
+\column{0.6\textwidth}
+\includegraphics[width=\linewidth]{fig4}
+\end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{With many neurons sharing many receptors, noise still decides coexpression}
+\roadmap{4}
+\centering
+\includegraphics[width=0.85\textwidth]{fig5ABC}
+
+\begin{columns}[c]
+\column{0.42\textwidth}
+\includegraphics[width=\linewidth]{fig5DE}
+\column{0.56\textwidth}
+\footnotesize
+\begin{itemize}
+\item $\mathbf z = RA(\mathbf x+\boldsymbol\xi)+\boldsymbol\zeta$, $R\in\mathbb R_+^{n\times m}$, $r_{ij}$ = expression of receptor $j$ in neuron $i$ ($n=25$, $m=50$)
+\item $\mathbf x\sim\mathcal N(0,\Sigma_{xx})$, $\Sigma_{xx}$ = covariance of the sparse model
+\item $I = \tfrac12\log\det\!\big[1+\text{signal cov.}\times(\text{noise cov.})^{-1}\big]$, maximized over $R$
+\item Coexpression index: $\displaystyle \frac1n\sum_{i=1}^n \frac{\big(\sum_j r_{ij}\big)^2}{\sum_j r_{ij}^2}-1$ \ ($k$ receptors equally expressed $\to k-1$)
+\end{itemize}
+\end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Coexpressed receptor pairs have higher pairwise coexpression pressure}
+\roadmap{4}
+\begin{columns}[c]
+\column{0.62\textwidth}
+\centering
+\includegraphics[height=0.42\textheight]{fig5F}\hspace{0.3em}%
+\begin{tikzpicture}
+  \node[inner sep=0] (g) {\includegraphics[height=0.42\textheight]{fig5G}};
+  \node[anchor=north west,font=\scriptsize,align=left] at ([xshift=-2pt,yshift=4pt]g.north east) {
+    $v_n^2$\\[1pt]
+    \textcolor{vnA}{\rule{6pt}{6pt}} 0.005\\
+    \textcolor{vnB}{\rule{6pt}{6pt}} 0.01\\
+    \textcolor{vnC}{\rule{6pt}{6pt}} 0.02};
+\end{tikzpicture}
+\column{0.36\textwidth}
+\small
+\textbf{Pairwise coexpression pressure} $p_{ij}$: take one neuron with only receptors $i$ and $j$. Coexpressing them beats single expression iff
+\[
+v_e^2/v_n^2 > 1/p_{ij}
+\]
+One odorant per receptor, correlation $c$: \ $p_{ij} = c/(1-c)$
+\end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Nonlinear neurons trained to decode odors coexpress more in noisy environments}
+\roadmap{5}
+\centering
+\includegraphics[height=0.75\textheight]{fig6}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Flies coexpress Or33c and Or85e, whose ligands co-occur in nature}
+\begin{columns}[c]
+\column{0.45\textwidth}
+\centering
+\includegraphics[height=0.82\textheight]{fig7}
+\column{0.53\textwidth}
+Furaneol methylether (Or33c) and (--)-camphor (Or85e): correlation 0.80 across 52 natural extracts, the highest among odorants binding distinct receptors.
+\end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------
+%\begin{frame}{Generalization: PC alignment vs response gain}
+%\begin{columns}[T]
+%\column{0.34\textwidth}
+%\centering
+%\includegraphics[height=0.86\textheight]{fig8}
+%\column{0.64\textwidth}
+%\small
+%\begin{itemize}
+%\item One OSN outputs a scalar: it projects odor space onto its \emph{perceptual subspace} (row of $RA$), then scales by its \emph{response gain} $\|(RA)_i\|$.
+%\item \textbf{PC alignment} (1 = aligned with the leading principal components of the signal, 0 = orthogonal) protects against env.\ noise. It usually requires coexpression.
+%\item \textbf{Response gain} protects against neural noise. The budget makes it maximal for single expression.
+%\item D, E: alignment rises and gain falls with $v_e^2$. Same picture as the toy model.
+%\end{itemize}
+%\end{columns}
+%\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Take-home}
+\begin{itemize}
+\item Coexpression = averaging correlated odorants against independent env.\ noise. Single expression = maximal gain against neural noise. Condition: $c\,v_e^2 > (1-c)\,v_n^2$.
+\item Receptors should be coexpressed if their ligands co-occur in \emph{relevant} sources, not merely if their affinities overlap.
+\item Prediction: specialists (\emph{Ae.\ aegypti}, human blood) see more ``noise'' sources and more correlated signals $\Rightarrow$ coexpression. Generalists (\emph{Drosophila}) $\Rightarrow$ canonical.
+\end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------
+\end{document}
