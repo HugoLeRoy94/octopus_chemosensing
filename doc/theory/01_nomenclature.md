@@ -23,35 +23,29 @@
 
 - $\theta = \{(\Delta E_\alpha^{(r,\ell)})_{\alpha,\ell}, \epsilon_r\}_r = \{\theta_r\}_r$ compact indexing for the characteristics of a channel
 
-- $E_{\text{base}}^{(u)}$: per-unit learnable parameter. Open-state energy at the perfectly matched ligand ($\mathbf{v}_\ell = \mathbf{v}_u$). Equals $\Delta E_o^{(u,\text{opt})} - \epsilon_u$ and directly sets the EC50 at the optimal ligand.
+- $\mathbf{v}^\pm_u$, $E^\pm_{\text{base},u}$: learnable position and base energy of the $+$ and $-$ faces of unit $u$. Pocket $p$ between the $+$ face of $u$ and the $-$ face of $u'$ has $\mathbf{v}_p=\frac12(\mathbf{v}^+_u+\mathbf{v}^-_{u'})$ and $E_{\text{base}}^{(p)}=\frac12(E^+_{\text{base},u}+E^-_{\text{base},u'})$ (§3.1).
 
-- $E_{\text{max}}^{(u)}$: per-unit learnable parameter (constrained $> 0$). Maximum additional energy cost incurred by a fully mismatched ligand. Controls how selective each unit is.
+- $E_{\text{base}}^{(p)}$: open-state energy of pocket $p$ at the perfectly matched ligand ($\mathbf{v}_\ell = \mathbf{v}_p$). Directly sets the EC50 at the optimal ligand. With `Config.shared_unit_energies` all faces share one learnable scalar, the setting assumed by `analytic/homomer_array_mi.tex`.
 
-- Both $E_{\text{base}}^{(u)}$ and $E_{\text{max}}^{(u)}$ are per-unit **by default**. With `RunConfig.shared_unit_energies` they collapse to a single learnable scalar each, shared by every unit, which is the setting assumed by `analytics/homomer_array_mi.tex`. See §07.
+- $E_{\text{max}}$: maximum additional energy cost incurred by a fully mismatched ligand (selectivity ceiling), in natural-log units. A fixed hyperparameter (`Config.max_energy`), the same for every pocket, never optimised.
 
 - $\lambda$ (affinity length scale): global scalar **hyperparameter** (not learned). Controls the breadth of the saturating affinity kernel — the characteristic distance in latent space beyond which a ligand is considered fully mismatched.
 
-- $\bar{M} = \{ \mu_\alpha^{(r,f)} \}_{r,f}$ and  $\bar{\Sigma} = \{ \sigma_\alpha^{(r,f)}\}_{r,f}$: respectively the matrix of the mean and std deviation of the distribution from which the energies are drawn for the receptor $r$ in response to the family of ligands $f$. <font color="red"> should the matrices depends on alpha, or should one be a shifted version of the other. In anyway the shift should be the same for every ligands, for a given receptor</font>
-
-- $w$ generic name for $\mu_\alpha^{(r,f)}$ and $\sigma_\alpha^{(r,f)}$.
-
 - $N$: total number of receptors in the array.
 
-- $\mathcal{A} = (a_0,a_1, \cdots , a_N)$: activity value of the array of receptors.
+- $\mathcal{A} = (a_1, \cdots , a_N)$: activity value of the array of receptors.
 
-### Cell-level notation (see §07.3b)
+### Cell-level notation (see §2.8)
 
 - $c$: index / identity of a cell. $C$: number of cells in the array.
 
-- $G_c$: set of subunit genes expressed by cell $c$; $g = |G_c|$ its size. A cell assembles **every** receptor its genes allow, so $G_c$ determines the cell's receptor repertoire.
+- $G_c$: set of subunit genes expressed by cell $c$; $g = |G_c|$ its size. A cell assembles **every** receptor its genes allow, so $G_c$ determines the cell's receptor repertoire, unless the repertoire is given explicitly (`cell_receptors`).
 
-- $R_\text{pool}$: size of the deduplicated union of every cell's repertoire — the number of distinct receptors that must actually be simulated. Bounded by $\binom{n_\text{genes} + k_\text{sub} - 1}{k_\text{sub}}$.
+- $R_\text{pool}$: size of the deduplicated union of every cell's repertoire — the number of distinct receptors that must actually be simulated. Bounded by the number of ring arrangements, $\frac{1}{k_\text{sub}}\sum_{d\mid k_\text{sub}}\varphi(d)\,n_\text{genes}^{k_\text{sub}/d}$ ($\varphi$ the Euler totient).
 
-- $W_{cr}$: abundance of receptor $r$ in cell $c$, normalised so $\sum_r W_{cr} = 1$ (a cell has a fixed total receptor count regardless of how many genes it expresses). Zero when cell $c$ cannot assemble $r$.
+- $w_{cr}$: abundance of receptor $r$ in cell $c$, normalised so $\sum_r w_{cr} = 1$ (a cell has a fixed total receptor count regardless of how many genes it expresses). Zero when cell $c$ cannot assemble $r$.
 
-- $S_{bc} = \sum_r W_{cr} p_{br}$: the **drive** of cell $c$ on sniff $b$ — the abundance-weighted fraction of its receptors that are open. Proportional to the cell's ionic current.
-
-- $\theta_c$: firing threshold of cell $c$. $T_\text{cell}$: sharpness of the cell firing step, annealed like the receptor temperature $T$.
+- $A_{bc} = \sum_r w_{cr} p_{br}$: activity (firing probability) of cell $c$ on sniff $b$, the abundance-weighted fraction of its receptors that are open.
 
 ## Vocabulary
 
@@ -60,7 +54,7 @@
 - Cell: a sensory neuron, identified by the set of subunit genes it expresses. It assembles every receptor combination those genes permit, and its activity pools over that whole repertoire.
 - Repertoire: the set of receptors one cell can assemble from its expressed genes.
 - ligand: an arbitrary molecule.
-- Pocket: the region of the unit within which a ligand bind.
+- Pocket: the binding site between two adjacent subunits of the ring (the $+$ face of one, the $-$ face of the next).
 - Residue: a piece of molecule that composes the pocket or/and a ligand.
 
 ## Translation from Experimentalist

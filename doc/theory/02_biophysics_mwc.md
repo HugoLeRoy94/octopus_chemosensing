@@ -27,7 +27,7 @@ K_o &= \frac{[C_o][L]}{[C_oL]}\\
 K_c &= \frac{[C_c][L]}{[C_cL]},
 \end{aligned}
 $$
-where $[C_o]$ and $[C_c]$ are respectively the concentration of open and closed channel, whereas, $[L]$ is the concentration of ligand in solution. From a statistical mechanics point of view, we can write for any specie $\alpha$ $[\alpha] \propto p(\alpha) = 1/Z e^{\beta E_\alpha}$. Where $Z$ is the partition function of the system. As a result, we write the dissociation constants as:
+where $[C_o]$ and $[C_c]$ are respectively the concentration of open and closed channel, whereas, $[L]$ is the concentration of ligand in solution. From a statistical mechanics point of view, we can write for any specie $\alpha$ $[\alpha] \propto p(\alpha) = 1/Z e^{-\beta E_\alpha}$. Where $Z$ is the partition function of the system. As a result, we write the dissociation constants as:
 $$
 K_o^{(r,\ell)} = \exp\left[ \Delta E_o^{r,\ell} \right]
 $$
@@ -86,7 +86,9 @@ The argument $\ln(c / EC_{50})$ is the log-ratio of the applied concentration to
 - $c \gg EC_{50}$: large positive argument, $p \to 1$.
 - $c \ll EC_{50}$: large negative argument, $p \to 0$.
 
-The temperature $T$ controls the sharpness of the transition. At $T \to 0$ the sigmoid collapses to a Heaviside step function (binary activation at exactly $EC_{50}$). At $T = 1$ the response is smooth over roughly one decade of concentration. Large $T$ spreads the transition over many decades, making the receptor sensitive to a wide range of concentrations but in an ambiguous, graded way. In practice $T$ is used as an annealing parameter during optimization: it starts at 1 and is gradually reduced to a target value, keeping gradients alive early in training while recovering a sharp threshold at convergence.
+The temperature $T$ controls the sharpness of the transition. At $T \to 0$ the sigmoid collapses to a Heaviside step function (binary activation at exactly $EC_{50}$). At $T = 1$ the response is smooth over roughly one decade of concentration. Large $T$ spreads the transition over many decades, making the receptor sensitive to a wide range of concentrations but in an ambiguous, graded way. In practice $T$ is annealed during optimization, keeping gradients alive early in training while recovering a sharp threshold at convergence:
+$$T(t)=T_\text{end}+(T_0-T_\text{end})\big(1-\min(1,\,t/(0.8\,n_\text{epochs}))\big),$$
+with $t$ the epoch, $n_\text{epochs}$ the number of epochs and $T_\text{end}$ the target. $T_0$ is given, or by default set to the standard deviation of the sigmoid argument $\ln\sum_\ell c_\ell/EC_{50}^{(r,\ell)}$ over receptors and sniffs at initialisation.
 
 ### 2.6 Mixture Activation
 
@@ -113,4 +115,26 @@ EC_{50}^{(r,\ell)} &= \exp \left[ \frac{1}{k_\text{sub}} \sum_{u=1}^{k_\text{sub
 &= \exp \left[ \frac{1}{k_\text{sub}} \sum_{u=1}^{k_\text{sub}}\tilde{E}_o^{(u,\ell)} \right ]
 \end{aligned}
 $$
-where $\tilde{E}_o^{(u,\ell)} = E(u_oL) - E(L) - E(u_c) = \Delta E_o^{(u,\ell)} - \epsilon_u$ is the effective open-state energy. The specific functional form used to parameterize $\tilde{E}_o^{(u,\ell)}$ in the latent space is described in Section 3.1; in the current implementation it takes the form $E_{\text{base}}^{(u)} + E_{\text{max}}^{(u)}(1 - e^{-\|\mathbf{v}_u - \mathbf{v}_\ell\|^2/\lambda^2})$, where $E_{\text{base}}^{(u)} = \tilde{E}_o^{(u,\ell_\text{opt})}$ is the value at the optimally matched ligand.
+where $\tilde{E}_o^{(u,\ell)} = E(u_oL) - E(L) - E(u_c) = \Delta E_o^{(u,\ell)} - \epsilon_u$ is the effective open-state energy. The specific functional form used to parameterize $\tilde{E}_o^{(u,\ell)}$ in the latent space is described in Section 3.1; in the implementation the $k_\text{sub}$ terms of the sum are the inter-subunit pockets $p$ of the ring, each with $\tilde{E}_o^{(p,\ell)} = E_{\text{base}}^{(p)} + E_{\text{max}}(1 - e^{-\|\mathbf{v}_p - \mathbf{v}_{\text{obs},\ell}\|^2/\lambda^2})$, where $E_{\text{base}}^{(p)}$ is the value at the optimally matched ligand and $E_{\text{max}}$ is fixed.
+
+### 2.8 Several units in one receptor vs several receptors in one cell
+
+A cell expressing several genes can combine them at two levels, and the two levels use different rules.
+
+**Units inside one receptor (heteromer).** By §2.7 the pocket energies are averaged before the single nonlinearity,
+$$\ln EC_{50}^{(r,\ell)} = \frac{1}{k_\text{sub}}\sum_{p\in r}\tilde{E}_o^{(p,\ell)},$$
+which is the geometric mean of the pocket $EC_{50}$'s. One poorly matched pocket raises the average and spoils the receptor, so this is a soft AND: the heteromer is a new receptive field, centred on the ligands that all its subunits accept.
+
+**Ligands on one receptor.** By §2.6 the ligands enter through an additive drive, a logsumexp, which is close to a max over ligands: any sufficient ligand opens the receptor (soft OR). The additivity comes from competitive binding at a shared site.
+
+**Receptors inside one cell (coexpression).** The receptors of a cell are separate proteins, so competitive binding does not link them, and their combination is a modelling choice. We use the abundance-weighted mean open probability
+$$A_c = \sum_r w_{cr}\, p_r ,$$
+where $p_r$ is the open probability of receptor type $r$ (§2.6), $w_{cr}$ is the fraction of cell $c$'s receptors that are of type $r$ ($\sum_r w_{cr}=1$), and $A_c$ is read as the firing probability of a stochastic binary cell. With one receptor type per cell it reduces to the receptor model. By default subunits assemble at random, so $w_{cr}$ is proportional to the number of ordered subunit words that give $r$ (`multinomial`), which suppresses homomers. The alternative is equal abundance of every type the cell can make (`uniform`), also used for explicit repertoires.
+
+Alternatives:
+
+- **Pooled drive, one threshold.** Sum the drives of all receptors (current summation at the soma) and apply one sigmoid, $A_c = \sigma\big(\frac{1}{T}\ln\sum_r\sum_\ell c_\ell/EC_{50}^{(r,\ell)}\big)$. At small $T$ this is a max over receptors and ligands, a soft OR that broadens the cell's tuning.
+- **Threshold on the mean.** $A_c = \sigma\big((\sum_r w_{cr}p_r - \theta)/T_\text{cell}\big)$, with $\theta$ a firing threshold and $T_\text{cell}$ its sharpness.
+- **Noisy-OR.** The cell fires if any of its $n_c$ receptors opens, independently, $A_c = 1-\prod_r (1-p_r)^{n_c w_{cr}}$. It saturates toward 1 for a large repertoire.
+
+We use the mean because it is more stable for the optimizer than a threshold or a noisy-OR. Its cost is dilution: a cell holding many receptor types averages their contributions toward the mean.

@@ -9,7 +9,9 @@ Notation follows the project convention: $R$ receptors, $L$ ligands, $D$ latent
 dimensions, $\lambda$ affinity length scale, $\sigma_{\text{shape}}$ intra-family
 spread, $d_{\text{fam}}$ inter-family distance, $p$ per-ligand presence
 probability, $\sigma_{\ln c}$ log-concentration spread, $T$ activation
-temperature.
+temperature. $p$ is a theoretical device: the simulator draws presence hierarchically
+(zero-truncated Poisson counts of sources and of ligands per source, §3.2.2), and
+its `conc_std` is in $\log_{10}$ units, $\sigma_{\ln c}=\ln 10\cdot$`conc_std`.
 
 ---
 
@@ -222,9 +224,10 @@ influence I'd expect, to guide which to probe next.
   share a concentration mean (emission intensity), the concentration channel gains
   *source-identifying* structure even when presence alone is ambiguous. Expected:
   raises $I(\mathcal{A};\text{source})$, partially recovering identity information
-  through the concentration axis. Worth testing once block correlation is in.
+  through the concentration axis. Implemented as `block_shared_conc_mean` (§3.2.1), not
+  used by the current tasks.
 - **Correlation between concentration and presence.** Currently presence is correlated
-  (copula) but concentration is drawn independently (the transport argument). If a
+  through the source blocks (§3.2.2) but concentration is drawn independently (the transport argument). If a
   source's ligands are not just co-present but co-*concentrated*, that is extra
   structure. Expected: modest increase in source-identity MI; possibly fragile to the
   same turbulence argument that justifies decoupling them. Low priority.
@@ -246,23 +249,17 @@ influence I'd expect, to guide which to probe next.
 
 **Receptor / geometry parameters**
 
-- **$k_{\text{sub}}$ (subunits per receptor).** Fixed at 5 throughout. Larger
+- **$k_{\text{sub}}$ (subunits per receptor).** 5 by default, fig3 compares 2, 3 and 5. Larger
   $k_{\text{sub}}$ means the geometric-mean EC50 averages over more units → finer,
   more numerous achievable thresholds (bigger combinatorial palette) but each
   individual heteromer is more "averaged" and less distinctive. Expected: raises the
   heteromer ceiling at fixed $n_{\text{genes}}$ up to a point, then diminishing
   returns as averaging washes out specificity. This is arguably a *core* axis for the
   heteromer story and deserves its own analysis, not just robustness.
-- **Observation noise $\sigma_{\text{noise}}$ (docking variance).** Currently small.
+- **Observation noise $\sigma_{\text{noise}}$ (docking variance).** Zero in the current tasks, except fig1 (0.01).
   Expected: acts like an effective floor on concentration resolution and blurs the
   kernel; mild reduction of both channels. Probably genuinely minor as long as
   $\sigma_{\text{noise}} \ll \sigma_{\text{shape}}$, but worth one confirmatory point.
-- **Interface model vs classic model.** The pocket-at-interface variant changes how
-  units combine into receptor affinities (averaged pocket embeddings rather than
-  averaged subunit energies). Expected: changes the *geometry* of the achievable
-  threshold palette, possibly the heteromer advantage itself. This is a modelling
-  choice, not an environment parameter, but it sits upstream of the ceiling and should
-  be checked for consistency of the headline.
 
 **Family / latent structure**
 
@@ -310,7 +307,7 @@ response noise invalidates the binomial reduction below.
 
 Partition cells into $J$ groups with identical firing probabilities for every
 input. In the current implementation this is guaranteed by identical receptor
-abundance rows $W_{c,:}$ and shared readout parameters. A group of $n_j$ cells has
+abundance rows $w_{c,:}$ (the readout has no free parameters). A group of $n_j$ cells has
 an active-cell count
 $$K_j\mid X=x\sim\operatorname{Binomial}(n_j,p_j(x)).$$
 It can take $n_j+1$ values. The joint count vector therefore has
@@ -378,15 +375,15 @@ the implemented probability clamp further restrict the represented channel.
 
 ### 7.5 Estimation limits remain
 
-`grouped_mi` computes exact count-state probabilities for a finite input batch,
+`mi='shannon', grouped=True` computes exact count-state probabilities for a finite input batch,
 not an exact environmental integral. Its empirical mixture has $B$ input atoms,
 so its MI cannot exceed $\log_2 B$, even when $\log_2 S$ is larger. Population MI
 requires checking convergence with increasing independent input samples. Grouping
-reduces computational cost without removing this sampling limitation (§06).
+reduces computational cost without removing this sampling limitation (`opt_bin_resp/doc/batching.md`).
 
 Grouped KT has the same empirical-input ceiling and the same MI bound as binary
 KT; weighting identical cells changes computational cost, not information limits.
 Sampled grouped counting adds finite-output-sample bias: its plug-in count entropy
 cannot exceed $\log_2N$ for $N$ observed count vectors. Miller–Madow correction is
 not a certified bound, and convergence of exact evaluation with input budget does
-not establish convergence of sampled counting (§04, §09.13).
+not establish convergence of sampled counting (§04, `opt_bin_resp/doc/cells.md`).
