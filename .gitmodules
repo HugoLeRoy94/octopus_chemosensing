@@ -7,6 +7,10 @@
 [submodule "publications"]
 	path = publications
 	url = https://github.com/osmoai/publications.git
+[submodule "opt_bin_resp_old"]
+	path = opt_bin_resp_old
+	url = https://github.com/HugoLeRoy94/opt_bin_resp_old.git
 [submodule "opt_bin_resp"]
 	path = opt_bin_resp
 	url = https://github.com/HugoLeRoy94/opt_bin_resp.git
+	branch = family-moves
