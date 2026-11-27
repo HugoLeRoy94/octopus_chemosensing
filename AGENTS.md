@@ -58,6 +58,8 @@ If you need specific mathematical or biophysical context, refer to the files in 
 - **Gene expression:** `gene_expression.md` (pattern statistics, Lagrangian).
 - **Closed-form homomer MI:** `analytic/homomer_array_mi.tex`.
 
+Literature lives in `doc/literature/zotero_smelling/`, an export of the Zotero collection "smelling" (group library Octopus) made by `python doc/literature/export_zotero.py`. Start from `INDEX.md` (citekey, authors, abstract, file paths), grep `txt/` for full-text search, open `pdf/` only for figures and equations, and cite from `references.bib`. Never edit these files by hand: if a paper is missing, ask the user to add it to Zotero and re-run the script.
+
 Code-specific documentation lives in `/mnt/hcleroy/PostDoc2/octopus_smelling/opt_bin_resp/doc/`:
 - **Pipeline:** `pipeline.md` (every stage: formula and the `file::function` implementing it, objectives `mi` x `grouped`, training, family moves, measurement, sweeps and IO).
 - **Cells:** `cells.md` (`model/cells.py` reference: gene-set sampling, repertoires, abundances, readout, grouping).
