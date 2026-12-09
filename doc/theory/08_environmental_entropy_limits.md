@@ -383,7 +383,6 @@ reduces computational cost without removing this sampling limitation (`opt_bin_r
 
 Grouped KT has the same empirical-input ceiling and the same MI bound as binary
 KT; weighting identical cells changes computational cost, not information limits.
-Sampled grouped counting adds finite-output-sample bias: its plug-in count entropy
-cannot exceed $\log_2N$ for $N$ observed count vectors. Miller–Madow correction is
-not a certified bound, and convergence of exact evaluation with input budget does
-not establish convergence of sampled counting (§04, `opt_bin_resp/doc/cells.md`).
+Nested Monte Carlo has the same kind of ceiling: its lower bound cannot exceed
+$\log_2(N+1)$ for $N$ inner sniffs, and its upper bound converges only as $N$
+grows. Check that both bounds stop moving with $N$ (§04).

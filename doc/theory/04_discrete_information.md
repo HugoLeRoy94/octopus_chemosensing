@@ -34,23 +34,18 @@ Shared input noise can correlate cells conditional on S, so subtracting the sum
 of binary entropies at each noisy input would give $I(Y;X)$, not $I(Y;S)$.
 Likewise, MI about the full sniff is distinct from MI about ligand identity alone.
 
-### Final evaluation by output counting
+### Final evaluation
 
-Two counting estimators, one per setting. Both count the observed output symbols
-and report plug-in and Miller–Madow (MM) entropy estimates. This avoids enumerating
-the alphabet and avoids KT's pairwise cost.
+Two estimators, one per setting.
 
-- **Receptors**, `codeword_entropy`: thresholds $a_c>0.5$ and estimates the entropy
-  of that deterministic code. At the low final temperature almost every sniff is
-  saturated, so $H(Y\mid X)\approx0$ and this is the MI.
-- **Cells**, `grouped_counting`: cell outputs are genuinely stochastic. It draws the
-  group counts $K_j\sim\mathrm{Bin}(n_j,p_j)$ and subtracts the analytic
-  $H(\mathbf K\mid X)$ (grouping below). With all cells distinct it is the plain
-  count of joint Bernoulli outputs.
+- **Receptors**, `codeword_entropy`: thresholds $a_c>0.5$, counts the observed
+  codewords and reports plug-in and Miller–Madow (MM) entropy estimates. At the
+  low final temperature almost every sniff is saturated, so
+  $H(Y\mid X)\approx0$ and this is the MI.
+- **Cells** (and receptors alike), nested Monte Carlo, below. Cell outputs are
+  genuinely stochastic; counting them would require sampling the firing noise.
 
-Counting estimates are not certified bounds or confidence intervals. They can
-be negative after subtraction because of finite-sample bias; values are retained
-without clipping. The **Good-Turing missing mass** $f_1/N$, the fraction of
+Counting estimates are not certified bounds or confidence intervals. The **Good-Turing missing mass** $f_1/N$, the fraction of
 observations that are the only sighting of their symbol, is saved as the coverage
 diagnostic: it estimates the probability mass never sampled, so it states directly
 whether $N$ was large enough for the frequencies to mean anything. The distinct-code
@@ -61,6 +56,60 @@ symbols SEEN, which is itself an underestimate when most of the alphabet is miss
 Increase the evaluation budget and check stability, especially when response
 noise spreads mass over many codes. KT bounds apply to the empirical input
 mixture, not automatically to the population channel.
+
+### Nested Monte Carlo (`estimate/nested_mc.py`)
+
+Counting needs a budget well above $2^{H(Y)}$, and $H(Y)=I+H(Y\mid X)$ includes
+the response noise. With $C$ distinct noisy cells, $H(Y\mid X)$ alone can reach
+tens of bits (dilution task: 26 bits for 52 cells), so counting fails even when
+$I$ is small. Nested Monte Carlo uses the known $P(y\mid x)$ (above) so that the
+noise never has to be sampled.
+
+$$I(Y;X)=\mathbb E_{X,Y}\big[\log_2 P(Y\mid X)-\log_2 P(Y)\big],\qquad
+P(y)=\mathbb E_{X'}\,P(y\mid X'),$$
+
+with $X'$ an input drawn independently of $X$. Estimator:
+
+1. Draw $M$ inputs $x_i$ and one response each, $y_i\sim P(\cdot\mid x_i)$.
+2. Draw $N$ independent inputs $x'_1,\dots,x'_N$ (fresh sniffs, not copies of
+   $x_i$) and set $\hat P(y_i)=\frac1N\sum_j P(y_i\mid x'_j)$.
+3. $\hat I=\frac1M\sum_i\big[\log_2 P(y_i\mid x_i)-\log_2\hat P(y_i)\big]$.
+
+Contrast with counting. Counting estimates $P(y_i)$ by the fraction of sampled
+responses equal to $y_i$, a 0/1 match per input. Here each input contributes
+$P(y_i\mid x'_j)$, the expected value of that match, so the firing noise is
+averaged exactly instead of sampled. For deterministic outputs
+($a_c\in\{0,1\}$) the two coincide: `codeword_entropy` is the noiseless limit.
+
+Contrast with $H(Y)-H(Y\mid X)$ estimated separately. Both logarithms are
+evaluated on the same pair $(x_i,y_i)$. Each is of order $H(Y\mid X)$, their
+difference is of order $I$, so the noise cancels within each sample rather than
+between two independent estimates. A sampled $H(Y)$ minus an analytic
+$H(Y\mid X)$ can go negative; this cannot from that mismatch.
+
+Bounds (Poole et al. 2019, "On Variational Bounds of Mutual Information"):
+including $x_i$ itself among the inputs averaged in step 2 gives a lower bound,
+capped at $\log_2$ of the number of inputs averaged; leaving it out gives an
+upper bound, which can be large and noisy at small $N$. Both converge to $I$
+as $N$ grows. The required $N$ scales with $2^{I}$, not with $2^{H(Y)}$.
+Cost is $O(M N C)$, the same structure as KT's $O(B^2 C)$. Identical cells need
+no special treatment: the estimator works on the labeled response $Y$, and
+$I(X;Y)=I(X;\mathbf K)$ (grouping below).
+
+Implementation. `tasks/_lib/measure.py::measure_nested_run`, called by every
+task's `test_nested.py`, defaults $N=2^{20}$ inner and $M=2^{14}$ outer sniffs,
+and writes `test_nested.json`:
+
+| key | meaning |
+|---|---|
+| `mutual_information_nested_{lower,upper}` | the two bounds at $N$, bits |
+| `mutual_information_nested_{lower,upper}_sem` | standard error over the $M$ outer sniffs |
+| `nested_lower_N<n>`, `nested_upper_N<n>` | the bounds using the first $n$ inner sniffs, $n=2^{10},2^{12},\dots<N$, same outer samples |
+| `nested_self_weight` | mean share of $P(y_i\mid x_i)$ in the lower bound's average; near 1 means $N$ too small |
+| `conditional_entropy_response_nested` | $H(Y\mid X)$, exact per outer sniff |
+| `response_entropy_nested_{lower,upper}` | $H(Y)=I+H(Y\mid X)$ for each bound |
+
+Convergence: both bounds stop moving as $n$ grows and close on each other.
 
 ### Exact grouping of identical cells (`mi='shannon', grouped=True`)
 
@@ -95,11 +144,11 @@ labeled-response entropy** $H(Y)$; its forward loss is $-I(X;\mathbf K)$.
 to counts. `response_entropy_grouped` and
 `conditional_entropy_response_grouped` include $D$. No existing receptor entropy
 API is redefined, and `Config` rejects grouped mode (and grouped measurements) for receptor-only configs.
-The same `[1e-6, 1-1e-6]` probability clamp as KT/counting is used.
+The same `[1e-6, 1-1e-6]` probability clamp as KT is used.
 
 Grouping itself does not require enumeration. `estimate/grouping.py::CellGrouping`
-provides the shared structural partition and group probabilities for exact, KT,
-and sampled-count estimators. The mixture is over inputs:
+provides the shared structural partition and group probabilities for the exact
+and KT estimators. The mixture is over inputs:
 $P(K)=\mathbb E_X\prod_j\mathrm{Binomial}(K_j;n_j,p_j(X))$; groups are
 independent conditional on the full input, not generally marginally independent.
 
@@ -109,15 +158,6 @@ $[\sqrt{pq}+\sqrt{(1-p)(1-q)}]^n$. Their KL divergence is also $n$ times the
 Bernoulli KL. Thus weighted group columns give exactly the same KT MI bounds as
 the full binary array. `mi='kt', grouped=True` uses this identity; its native
 entropy remains the KT lower bound on **labeled** $H(Y)$.
-
-`grouped_counting` instead draws $K_j\sim\mathrm{Binomial}(n_j,p_j(x))$ and
-counts observed integer vectors. It estimates $H(K)$ by plug-in and Miller–Madow
-frequencies and subtracts analytical $\mathbb E_X\sum_j H(K_j\mid X)$.
-Individual binomial supports have $\sum_j(n_j+1)=C+J$ entries; the joint alphabet
-is never allocated. Reconstruction adds
-$D=H(Y\mid X)-H(K\mid X)$ to count entropy. Count and labeled estimates have
-distinct metric names (`opt_bin_resp/doc/cells.md`). Negative MI estimates are retained; Miller–Madow
-is a bias correction, not a guarantee when many outcomes remain unseen.
 
 For two identical cells and equally likely stimuli giving $p=0$ and $p=1/2$,
 the unclamped labeled probabilities are $(5/8,1/8,1/8,1/8)$ and count probabilities
